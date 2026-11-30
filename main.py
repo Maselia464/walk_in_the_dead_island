@@ -865,7 +865,7 @@ def AREA_maker(scenario,flag,x_calculus,y_calculus,name,xs_name):
                 area_x1=222,
                 area_y1=23,
                 area_x2=229,
-                area_y2=31,
+                area_y2=40,
                 object_type=ObjectType.MILITARY,
             )
             simple_area.new_effect.change_ownership(
@@ -874,7 +874,7 @@ def AREA_maker(scenario,flag,x_calculus,y_calculus,name,xs_name):
                 area_x1=222,
                 area_y1=23,
                 area_x2=229,
-                area_y2=31,
+                area_y2=40,
                 object_type=ObjectType.BUILDING,
             )
         if x_coordinate == 184.5 and y_coordinate == 6.5:
@@ -1068,7 +1068,7 @@ blackmist_approach.new_effect.activate_trigger(
 flag_list = [(OtherInfo.FLAG_A.ID,7,7,"Simple area","area_reach_tracker_small();"),(OtherInfo.FLAG_C.ID,25,16,"3x2 area ","area_reach_tracker_big();"),(OtherInfo.FLAG_B.ID,16,16,"Bigger square ","area_reach_tracker_medium();"),
              (OtherInfo.FLAG_D.ID,16,25,"2x3 area ","area_reach_tracker_big();"),(OtherInfo.FLAG_G.ID,34,16,"3x4 area ","area_reach_tracker_very_big();"),(OtherInfo.FLAG_H.ID,16,34,"4x3 area ","area_reach_tracker_very_big();")
              ,(OtherInfo.FLAG_E.ID,7,16,"1x2 area","area_reach_tracker_small();"),(OtherInfo.FLAG_F.ID,16,7,"1x2 area","area_reach_tracker_small();"),(OtherInfo.FLAG_I.ID,25,25,"Big area","area_reach_tracker_very_big();"),(OtherInfo.FLAG_J.ID,25,34,"very Big area","area_reach_tracker_very_big();")
-             ,(OtherInfo.FLAG_K.ID,16,16,"ALERT square","area_reach_tracker_very_big();")]
+             ,(OtherInfo.FLAG_K.ID,16,16,"ALERT square","area_reach_tracker_very_big();"),(OtherInfo.FLAG_O.ID,25,41,"extreme area","area_reach_tracker_very_big();")]
 for m in range (len(flag_list)):
     flag, x , y, name, XS= flag_list[m]
     AREA_maker(

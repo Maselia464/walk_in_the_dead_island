@@ -163,7 +163,22 @@ def John_Galverb(scenario,trigger_manager):
             cost_type=(Attribute.WOOD_STORAGE, Attribute.STONE_STORAGE),
             cost_quantity=(200, 75),
         ),
+        object_setup(
+            object=HeroInfo.ZAKARE.ID,
+            name="John gang handbook",
+            description="Conversions : <cost> \nA gang grows by recruiting! Convert enemy units with your monks to get better recruits every 2 levels. "
+                        "10 conversions bring archers and armored bandits, 25 bring shotgun bandits and a bandit chief. "
+                        "The stone is your conversion count.",
+            building=BuildingInfo.TENT_C.ID,
+            button=15,
+            enabled_object=True,
+            player=player,
+            cost_type=(Attribute.STONE_STORAGE, Attribute.UNUSED_RESOURCE_200),
+            cost_quantity=(1, 9999),
+        ),
     ]
+    John_gang_list=[HeroInfo.LITTLE_JOHN.ID,HeroInfo.SCYTHIAN_WILD_WOMAN.ID,HeroInfo.PRITHVI.ID,HeroInfo.IVAYLO_DISMOUNTED.ID,HeroInfo.LLYWELYN_AP_GRUFFYDD.ID,HeroInfo.MUSTAFA_PASHA.ID]
+    John_gang_name=["Young bandit","Gang assasin","Gang crossbowman","Armored bandit","Bandit captain","Bandit gunner"]
     shared_trigger = None
     for cfg in set_up_blue_tech:
         shared_trigger = tech_define(
@@ -181,6 +196,15 @@ def John_Galverb(scenario,trigger_manager):
             cost_type=cfg.cost_type,
             trigger=shared_trigger,
             icon_id= cfg.icon_id,
+        )
+    for i in range (len(John_gang_name)):
+        shared_trigger.new_effect.modify_attribute(
+            source_player=player,
+            object_list_unit_id=John_gang_list[i],
+            message=John_gang_name[i],
+            object_attributes=ObjectAttribute.OBJECT_NAME_ID,
+            operation=Operation.SET,
+            quantity=0,
         )
 #All my loves to the devs of AOE2 who though that the chinese bonus has to be a float into an int for some reason
     chinese_cost_trigger = trigger_manager.add_trigger(
@@ -262,6 +286,7 @@ def John_Galverb(scenario,trigger_manager):
             source_player=player,
         )
 
+GARY_TECH_PRICES = [500, 600, 720, 864, 1037, 1244, 1493, 1792, 2509, 3513, 4918, 5000]
 def Gary_buerg(scenario,trigger_manager):
     player = PlayerId.TWO
     set_up_red_tech = [
@@ -275,7 +300,7 @@ def Gary_buerg(scenario,trigger_manager):
             player=player,
             research_time=10,
             cost_type=(Attribute.GOLD_STORAGE, None),
-            cost_quantity=(2500, None),
+            cost_quantity=(GARY_TECH_PRICES[0], None),
             icon_id=19,
         ),
     ]
@@ -351,108 +376,200 @@ def Gary_buerg(scenario,trigger_manager):
     drill_cycle.new_effect.script_call(
         message="drill_reward();"
     )
+    # ------------------------------------------------------------------------- PRIX DU FORAGE
+    # Triggers en chaine comme Hamish : un seul actif a la fois, il attend gary_price_check()
+    # (a chaque forage), change le prix puis active le palier suivant.
+    gary_price_triggers = []
+    for tier in range(1, len(GARY_TECH_PRICES)):
+        gary_price_triggers.append(trigger_manager.add_trigger(
+            name=f"Gary dig price tier {tier}",
+            enabled=(tier == 1),
+            looping=False,
+        ))
+    for i, price_trigger in enumerate(gary_price_triggers):
+        price_trigger.new_condition.script_call(
+            xs_function="gary_price_check();",
+        )
+        price_trigger.new_effect.change_technology_cost(
+            source_player=player,
+            technology=TechInfo.LOOM.ID,
+            resource_1=Attribute.GOLD_STORAGE,
+            resource_1_quantity=GARY_TECH_PRICES[i + 1],
+        )
+        if i + 1 < len(gary_price_triggers):
+            price_trigger.new_effect.activate_trigger(
+                trigger_id=gary_price_triggers[i + 1].trigger_id,
+            )
 
+MARKUS_PRICES = [100, 130, 169, 220, 286, 371, 483, 627, 816, 1060, 1379, 1792]
 def Markus_skoliose (scenario,trigger_manager):
     player = PlayerId.THREE
+    MARKUS_STATUS = " Status: red = not reached yet, available = bonus active. Do not research, it's just a display."
+    impossible_search = 99999
     shared_trigger = None
     set_up_green_tech = [
         technology_setup(
-            name="Soil science",
-            description="Research soil science : building cost is reduce by 5%, the reduction rate increase by 5% for each tehc you took before this one in the expedition tent",
+            name="The very start of the exploration",
+            description="the very start of the exploration : Have 3 or more outpost builded, reward : All military units +1 attacks.",
             tech_id=TechInfo.BLANK_TECHNOLOGY_0.ID,
             location=BuildingInfo.TENT_C.ID,
             button=1,
             enabled=True,
             player=player,
-            research_time=20,
+            research_time=impossible_search,
             cost_type=(Attribute.UNUSED_RESOURCE_498, None),
-            cost_quantity=(1, None),
+            cost_quantity=(MARKUS_PRICES[0], None),
             icon_id=5,
         ),
         technology_setup(
-            name="Identify the vintage point",
-            description="Identify the vintage point : towers bombard towers and donjon get +1 range and +1 attacks, you get +1 extra range and attack for every tech you took before this one on the expedition tent",
+            name="Upscaling the vision",
+            description="Upscaling vision : Have 7 or more outpost builded and standing, reward : villagers workrate increase by 15%.",
             tech_id=TechInfo.BLANK_TECHNOLOGY_1.ID,
             location=BuildingInfo.TENT_C.ID,
             button=2,
             enabled=True,
             player=player,
-            research_time=20,
+            research_time=impossible_search,
             cost_type=(Attribute.UNUSED_RESOURCE_498, None),
-            cost_quantity=(1, None),
+            cost_quantity=(MARKUS_PRICES[1], None),
             icon_id=69,
         ),
         technology_setup(
-            name="Cartograph defensive gear",
-            description="Research cartograph defensive gear : Archer and infantry units gain +1 armor and piercing armor, +1 extra armor point for each tech you took before this one",
+                name="Catching up on the direction",
+            description="Catching up on the direction : have 12 or more outpost, reward : building cost are reduce by 10%",
             tech_id=TechInfo.BLANK_TECHNOLOGY_2.ID,
             location=BuildingInfo.TENT_C.ID,
             button=3,
             enabled=True,
             player=player,
-            research_time=20,
+            research_time=impossible_search,
             cost_type=(Attribute.UNUSED_RESOURCE_498, None),
-            cost_quantity=(1, None),
+            cost_quantity=(MARKUS_PRICES[2], None),
             icon_id=170,
         ),
         technology_setup(
-            name="Drawing the median line",
-            description="Drawing the median line : you get 2 extra skill points to spend on other temple and plus 2 extra one for each tech you took before this one in the expedition tent",
+            name="Establishing keep defence point",
+            description="Establishing keep defence point : have 25 or more outpost, rewards : tower +3 attacks.",
             tech_id=TechInfo.BLANK_TECHNOLOGY_3.ID,
             location=BuildingInfo.TENT_C.ID,
             button=4,
             enabled=True,
             player=player,
-            research_time=20,
+            research_time=impossible_search,
             cost_type=(Attribute.UNUSED_RESOURCE_498, None),
-            cost_quantity=(1, None),
+            cost_quantity=(MARKUS_PRICES[3], None),
             icon_id=4,
         ),
         technology_setup(
-            name="Establish commercial road",
-            description="Establish commercial road : trade cart workrate bring 10% more gold and extra 10% per tech you research before this one in the expedition tent",
+            name="Fortified the position",
+            description="Fortified the position : have 45 or more outpost, reward : castle +2 attacks and 2 extra arrows.",
             tech_id=TechInfo.BLANK_TECHNOLOGY_4.ID,
             location=BuildingInfo.TENT_C.ID,
             button=5,
             enabled=True,
             player=player,
-            research_time=20,
+            research_time=impossible_search,
             cost_type=(Attribute.UNUSED_RESOURCE_498, None),
-            cost_quantity=(1, None),
+            cost_quantity=(MARKUS_PRICES[4], None),
             icon_id=113,
         ),
         technology_setup(
-            name="Clearing the path",
-            description="Clearing the path : You received 1 saboteur capable to removing rocks to clear a path and one extra saboteur for each tech you search in the expedition tent before this one",
+            name="We will see then coming",
+            description="We will see then coming : Have 60 or more outpost, reward : military units gain 20% hp",
             tech_id=TechInfo.BLANK_TECHNOLOGY_5.ID,
             location=BuildingInfo.TENT_C.ID,
             button=6,
             enabled=True,
             player=player,
-            research_time=20,
+            research_time=impossible_search,
             cost_type=(Attribute.UNUSED_RESOURCE_498, None),
-            cost_quantity=(1, None),
-            icon_id=312,
+            cost_quantity=(MARKUS_PRICES[5], None),
+            icon_id=89,
         ),
         technology_setup(
-            name="Know your environnement",
-            description="Know your environnement : Military units (expect siege) received +2 attacks and +2 extra attacks per tech your researched before this one in the expedition tent",
+            name="Establishing the trade",
+            description="Establishing the trade : have 85 or more outpost Trade units give 15% more gold",
             tech_id=TechInfo.BLANK_TECHNOLOGY_6.ID,
             location=BuildingInfo.TENT_C.ID,
             button=7,
             enabled=True,
             player=player,
-            research_time=20,
+            research_time=impossible_search,
             cost_type=(Attribute.UNUSED_RESOURCE_498, None),
-            cost_quantity=(1, None),
-            icon_id=269,
-        )
+            cost_quantity=(MARKUS_PRICES[6], None),
+            icon_id=113,
+        ),
+        technology_setup(
+            name="Opening path",
+            description="Opening path : have 125 or more outpost, every 20 minutes you gain a saboteur, the saboteur are able to destroy the rocks and opening new path",
+            tech_id=TechInfo.BLANK_TECHNOLOGY_7.ID,
+            location=BuildingInfo.TENT_C.ID,
+            button=8,
+            enabled=True,
+            player=player,
+            research_time=impossible_search,
+            cost_type=(Attribute.UNUSED_RESOURCE_498, None),
+            cost_quantity=(MARKUS_PRICES[7], None),
+            icon_id=312,
+        ),
+        technology_setup(
+            name="I see you !",
+            description="I see you : Have 145 or more outpost : towers +8 attacks, infantry and cavalry gain +3 attacks and do AOE attack ",
+            tech_id=TechInfo.BLANK_TECHNOLOGY_8.ID,
+            location=BuildingInfo.TENT_C.ID,
+            button=9,
+            enabled=True,
+            player=player,
+            research_time=impossible_search,
+            cost_type=(Attribute.UNUSED_RESOURCE_498, None),
+            cost_quantity=(MARKUS_PRICES[8], None),
+            icon_id=19,
+        ),
+        technology_setup(
+            name="Cracking the dungeon map",
+            description="Cracking the dungeon map ! : have 175 or more outpost, villagers +15% workrate, trade units bring 15% more gold, building +45% hitpoints",
+            tech_id=TechInfo.BLANK_TECHNOLOGY_9.ID,
+            location=BuildingInfo.TENT_C.ID,
+            button=10,
+            enabled=True,
+            player=player,
+            research_time=impossible_search,
+            cost_type=(Attribute.UNUSED_RESOURCE_498, None),
+            cost_quantity=(MARKUS_PRICES[9], None),
+            icon_id=214,
+        ),
+        technology_setup(
+            name="Yes Harris. KABOOM !",
+            description="Yes Harris. KABOOM ! :  have 225 or more outpost, You get 5 saboteurs every 20 minutes instead of one",
+            tech_id=TechInfo.BLANK_TECHNOLOGY_10.ID,
+            location=BuildingInfo.TENT_C.ID,
+            button=11,
+            enabled=True,
+            player=player,
+            research_time=impossible_search,
+            cost_type=(Attribute.UNUSED_RESOURCE_498, None),
+            cost_quantity=(MARKUS_PRICES[10], None),
+            icon_id=39,
+        ),
+        technology_setup(
+            name="It wasn't your fault ?",
+            description="It wasn't your fault ? : have 300 or more outpost, +20 attacks for every troops, +12 attacks for tower, villagers +15% workrate",
+            tech_id=TechInfo.BLANK_TECHNOLOGY_11.ID,
+            location=BuildingInfo.TENT_C.ID,
+            button=12,
+            enabled=True,
+            player=player,
+            research_time=impossible_search,
+            cost_type=(Attribute.UNUSED_RESOURCE_498, None),
+            cost_quantity=(MARKUS_PRICES[11], None),
+            icon_id=11,
+        ),
         ]
     set_up_green_object = [
         object_setup(
             object=BuildingInfo.TENT_C.ID,
             name="Expedition tent",
-            description="Build the expedition tent <cost> : Markus Skoliose expedition tent, allow you to search 7 different technologies that get betters every time you search one.",
+            description="Build the expedition tent <cost> : Markus Skoliose expedition tent, allow you to observe all your bonuses progression depending on how much outpost you managed to build, also the saboteur appear at the tent.",
             building=UnitInfo.VILLAGER_MALE.ID,
             button=7,
             enabled_object=True,
@@ -463,13 +580,13 @@ def Markus_skoliose (scenario,trigger_manager):
         object_setup(
             object=BuildingInfo.OUTPOST.ID,
             name="Cartograph outpost",
-            description="Build the Cartograph outpost <cost> : for every cartograph outpost standing up at the time level up, you gain an extra skill point to spend on other shops.",
+            description="Build the Cartograph outpost <cost> : You must have eye everywhere ! your outpost allow you to map the dungeon, the more your build the more bonus you unlock... CAREFULL ! OUTPOST CANNOT BE NEXT TO EACH OTHER OR THEY WILL BE DESTROYED !!.",
             building=UnitInfo.VILLAGER_MALE.ID,
             button=6,
             enabled_object=True,
             player=player,
             cost_type=(Attribute.WOOD_STORAGE, Attribute.STONE_STORAGE),
-            cost_quantity=(2000, 475),
+            cost_quantity=(300, 125),
         ),
     ]
     for cfg in set_up_green_tech:
@@ -477,7 +594,7 @@ def Markus_skoliose (scenario,trigger_manager):
             scenario,
             trigger_manager,
             name=cfg.name,
-            description=cfg.description,
+            description=cfg.description + MARKUS_STATUS,
             tech_id=cfg.tech_id,
             player=cfg.player,
             location=cfg.location,
@@ -492,39 +609,9 @@ def Markus_skoliose (scenario,trigger_manager):
     shared_trigger.new_effect.script_call(
         message="setup_markus();"
     )
-# All my loves to the devs of AOE2 who though that the chinese bonus has to be a float into an int for some reason
-    chinese_cost_trigger = trigger_manager.add_trigger(
-        name=f"Chinese tech cost fix player {player}",
-        enabled=True,
-        looping=False,
-        execute_on_load=False,
+    shared_trigger.new_effect.script_call(
+        message="outpost_aura_markus();"
     )
-    chinese_cost_trigger.new_condition.research_technology(
-        source_player=player,
-        technology=TechInfo.CHINESE.ID,
-    )
-    chinese_cost_trigger.new_condition.research_technology(
-        source_player=player,
-        technology=TechInfo.CASTLE_AGE.ID,
-    )
-    for cfg in set_up_green_tech:
-        if cfg.cost_type == (Attribute.UNUSED_RESOURCE_498, None):
-            tech_define(
-                scenario,
-                trigger_manager,
-                name=cfg.name,
-                description=cfg.description,
-                tech_id=cfg.tech_id,
-                player=cfg.player,
-                location=cfg.location,
-                button=cfg.button,
-                enabled=cfg.enabled,
-                research_time=cfg.research_time,
-                cost_quantity=(2, None),
-                cost_type=cfg.cost_type,
-                trigger=chinese_cost_trigger,
-                icon_id=cfg.icon_id,
-            )
     for cfg in set_up_green_object:
         shared_trigger = object_define(
             scenario,
@@ -539,32 +626,6 @@ def Markus_skoliose (scenario,trigger_manager):
             cost_quantity=cfg.cost_quantity,
             cost_type=cfg.cost_type,
             trigger=shared_trigger,
-        )
-    tech_list=[(TechInfo.BLANK_TECHNOLOGY_0.ID,"soil_science();"),(TechInfo.BLANK_TECHNOLOGY_1.ID,"vintage_point();"),(TechInfo.BLANK_TECHNOLOGY_2.ID,"catograph_defensive_gear();")
-               ,(TechInfo.BLANK_TECHNOLOGY_3.ID,"draw_the_mediant_line();"),(TechInfo.BLANK_TECHNOLOGY_4.ID,"commercial_road();"),(TechInfo.BLANK_TECHNOLOGY_5.ID,"clear_the_path();")
-               ,(TechInfo.BLANK_TECHNOLOGY_6.ID,"know_the_environnement();")]
-    #green_gimmick()
-    for i in range(len(tech_list)):
-        tech_id = tech_list[i][0]
-        xs_script = tech_list[i][1]
-        search_tech = trigger_manager.add_trigger(
-            name=f"Tech for markus {tech_id}",
-            enabled=True,
-            looping=False,
-            execute_on_load=True,
-        )
-        search_tech.new_condition.research_technology(
-            source_player=player,
-            technology=tech_id,
-        )
-        search_tech.new_effect.script_call(
-            message=xs_script,
-        )
-        search_tech.new_effect.script_call(
-            message="green_gimmick();"
-        )
-        search_tech.new_effect.deactivate_trigger(
-            trigger_id=search_tech.trigger_id,
         )
 
 def Morange_legellan(scenario,trigger_manager):

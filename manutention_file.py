@@ -8,6 +8,7 @@ from AoE2ScenarioParser.datasets.units import UnitInfo
 from genieutils.datfile import DatFile
 from genieutils.sound import Sound, SoundItem
 from AoE2ScenarioParser.datasets.other import OtherInfo
+from AoE2ScenarioParser.datasets.heroes import HeroInfo
 DAT_PATH = 'C:\\Users\\redma\\PycharmProjects\\walk_in_the_dead_island\\the_ruins\\resources\\_common\\dat\\empires2_x2_p1.dat'
 
 SOUND_UNITS = [
@@ -18,7 +19,7 @@ SOUND_UNITS = [
     "Vortal_combat",
     "silence",
 ]
-
+sound_attack = []
 
 RESOURCE_BALANCE = {
     UnitInfo.WILD_BOAR.ID: 1750,
@@ -28,15 +29,16 @@ RESOURCE_BALANCE = {
     OtherInfo.TREE_JUNGLE.ID: 400,
     UnitInfo.DEER.ID:400,
     UnitInfo.SHEEP.ID:400,
-    UnitInfo.RHINOCEROS.ID:2000,
+    UnitInfo.RHINOCEROS.ID:2500,
     UnitInfo.GUANACO.ID : 400,
-    UnitInfo.TAPIR.ID : 700,
+    UnitInfo.TAPIR.ID : 2000,
     OtherInfo.FRUIT_BUSH.ID : 750,
     OtherInfo.BUSH_A.ID : 450,
     OtherInfo.TREE_BIRCH.ID : 550,
     OtherInfo.TREE_DEAD.ID:300,
     OtherInfo.TREE_MONKEY_PUZZLE.ID:1500,
     UnitInfo.IBEX.ID : 800,
+
 }
 
 House_list = {
@@ -164,14 +166,27 @@ def zip_file(resource_folder, zip_path):
     if not os.path.isdir(resource_folder):
         raise FileNotFoundError(f"Dossier a zipper introuvable : {resource_folder}")
     os.makedirs(os.path.dirname(zip_path), exist_ok=True)
-    parent = resource_folder
+    parent = os.path.dirname(resource_folder)
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
         for root, _, files in os.walk(resource_folder):
             for name in files:
                 full_path = os.path.join(root, name)
                 zf.write(full_path, arcname=os.path.relpath(full_path, parent))
     print(f"Zip cree : {zip_path}")
+def mustafa_pasha_sound(data):
+    sound_id = len(data.sounds)
+    item = SoundItem(filename="panic_attack", resource_id=-1, probability=100,
+                     civilization=-1, icon_set=-1)
+    data.sounds.append(Sound(id=sound_id, play_delay=0, cache_time=300000,
+                             total_probability=100, items=[item]))
 
+    for civ in data.civs:
+        unit = civ.units[HeroInfo.MUSTAFA_PASHA.ID]
+        if unit is None:
+            continue
+        unit.bird.attack_sound = sound_id
+        unit.bird.wwise_attack_sound_id = 0
+    print(f"Mustafa Pasha -> son d'attaque : {sound_id}")
 
 def main(output_path):
     copy_the_file(All_scenario_link["default_dat_path"],
@@ -188,3 +203,4 @@ def main(output_path):
         os.path.join(os.path.dirname(All_scenario_link["Mod_folder"]), "resource.zip"),
     )
     zip_file(All_scenario_link["resource_folder"], zip_output)
+UnitInfo.LIGHT_CAVALRY

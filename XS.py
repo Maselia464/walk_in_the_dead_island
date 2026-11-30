@@ -337,7 +337,6 @@ P{p}_five_level_treshold = P{p}_five_level_treshold + 5;
             xs_to_add_ten = f"""
 skill_point_player_{p} = xsPlayerAttribute(tracked_player_P{p}, 498);
 skill_point_player_{p} = skill_point_player_{p} + 1;
-xsSetPlayerAttribute(tracked_player_P{p}, 498, skill_point_player_{p});
 P{p}_ten_level_treshold = P{p}_ten_level_treshold + 10 ;
 """
 
@@ -609,7 +608,7 @@ else if (can_we_activate_{cfg.rule_name} == true) {{
 
 def john_galverg_XS():
     xs_input_path = "C:\\Program Files (x86)\\Steam\\steamapps\\common\\AoE2DE\\resources\\_common\\xs\\security_breach_in_ruin.xs"
-    XS_general_ID = [900, 936, 944, 912, 947, 955, 913, 923, 906, 912, 947]
+    XS_general_ID = [900, 936, 944, 947, 955, 913, 923, 906, 912]
     melee_general_ID = [906, 912, 947]
     size = len(XS_general_ID)
     txt_array_name = '"class_id_unit"'
@@ -643,6 +642,155 @@ for (i = 0; < xsArrayGetSize(class_id_units)) {{
 
 
 }}
+// ===== GANG DE JOHN =====
+const int GANG_BANDIT   = {HeroInfo.LITTLE_JOHN.ID};
+const int GANG_ASSASSIN = {HeroInfo.SCYTHIAN_WILD_WOMAN.ID};
+const int GANG_ARCHER   = {HeroInfo.PRITHVI.ID};
+const int GANG_ARMORED  = {HeroInfo.IVAYLO_DISMOUNTED.ID};
+const int GANG_CHIEF    = {HeroInfo.LLYWELYN_AP_GRUFFYDD.ID};
+const int GANG_SHOTGUN  = {HeroInfo.MUSTAFA_PASHA.ID};
+const int GANG_TENT     = {BuildingInfo.TENT_C.ID};
+int GANG_MAX      = 4;
+const int GANG_TIER_2   = 10;  // conversions pour les archers / bandits en armure
+const int GANG_TIER_3   = 25;  // conversions pour les fusils a pompe / chef
+const int GANG_TIER_4   = 35 ;
+const int GANG_TIER_5   = 55 ;
+const int GANG_TIER_6   = 75 ; 
+int gang_last_level = 0;
+
+void gang_set_stats(int unit = -1, float hp = 0.0, int atk_class = 4, int atk = 0, int m_armor = 0, int p_armor = 0, float speed = 1.0, float reload = 2.0) {{
+    int john_galverb = xsGetWorldPlayerId(1);
+    xsEffectAmount(cSetAttribute, unit, {ObjectAttribute.HIT_POINTS}, hp, john_galverb);
+    xsEffectAmount(cSetAttribute, unit, cAttack, atk_class * 256 + atk, john_galverb);
+    xsEffectAmount(cSetAttribute, unit, cArmor, 4 * 256 + m_armor, john_galverb);
+    xsEffectAmount(cSetAttribute, unit, cArmor, 3 * 256 + p_armor, john_galverb);
+    xsEffectAmount(cSetAttribute, unit, {ObjectAttribute.MOVEMENT_SPEED}, speed, john_galverb);
+    xsEffectAmount(cSetAttribute, unit, {ObjectAttribute.ATTACK_RELOAD_TIME}, reload, john_galverb);
+    xsEffectAmount(cSetAttribute, unit, {ObjectAttribute.POPULATION}, 0, john_galverb);
+}}
+
+void gang_set_missiles(int unit = -1, int count = 1) {{
+    int john_galverb = xsGetWorldPlayerId(1);
+    xsEffectAmount(cSetAttribute, unit, {ObjectAttribute.TOTAL_MISSILES}, count, john_galverb);
+    xsEffectAmount(cSetAttribute, unit, {ObjectAttribute.MAXIMUM_TOTAL_MISSILES}, count, john_galverb);
+}}
+
+void gang_chief_aura(int target = -1) {{
+    int john_galverb = xsGetWorldPlayerId(1);
+    bool a1 = xsAddAura(GANG_CHIEF, target, john_galverb, cAttack, 2.0, 5.0, 0, cAuraDiplomacyGaiaYouAlly);
+    bool a2 = xsAddAura(GANG_CHIEF, target, john_galverb, 116, 1.0, 5.0, 0, cAuraDiplomacyGaiaYouAlly);
+    bool a3 = xsAddAura(GANG_CHIEF, target, john_galverb, 117, 1.0, 5.0, 0, cAuraDiplomacyGaiaYouAlly);
+}}
+
+void gang_archer_bleed() {{
+    int john_galverb = xsGetWorldPlayerId(1);
+    int gang_bleed_targets = xsArrayCreateInt(7, 0, "gang_bleed_targets");
+    xsArraySetInt(gang_bleed_targets, 0, 900);
+    xsArraySetInt(gang_bleed_targets, 1, 936);
+    xsArraySetInt(gang_bleed_targets, 2, 944);
+    xsArraySetInt(gang_bleed_targets, 3, 912);
+    xsArraySetInt(gang_bleed_targets, 4, 947);
+    xsArraySetInt(gang_bleed_targets, 5, 923);
+    xsArraySetInt(gang_bleed_targets, 6, 906);
+    xsEffectAmount(cSetAttribute, GANG_ARCHER, cCombatAbility, 128, john_galverb);
+    xsResetTaskAmount();
+    xsTaskAmount(cTaskAttrWorkValue1, -360.0);   // 30 PV en 5 s (la regen est en PV/minute)
+    xsTaskAmount(cTaskAttrWorkValue2, 5.0);      // duree
+    xsTaskAmount(cTaskAttrWorkRange, 1);         // sur la cible
+    xsTaskAmount(cTaskAttrSearchWaitTime, 109);  // regeneration
+    xsTaskAmount(cTaskAttrCombatLevelFlag, 2);   // ne se cumule pas
+    xsTaskAmount(cTaskAttrTaskType, cTaskTypeStinger);
+    xsModifyObjectTasks(GANG_ARCHER, john_galverb);
+    for (i = 0; < xsArrayGetSize(gang_bleed_targets)) {{
+        xsTaskAmount(cTaskAttrObjectClass, xsArrayGetInt(gang_bleed_targets, i));
+        xsModifyObjectTasks(GANG_ARCHER, john_galverb);
+    }}
+}}
+
+rule john_gang_setup
+    active
+    minInterval 2
+    maxInterval 2
+{{
+    int john_galverb = xsGetWorldPlayerId(1);
+    //             unit           HP     cls atk  m  p  speed  reload
+    gang_set_stats(GANG_BANDIT,   25.0,  4,  4,   0, 0, 1.0,   2.0);
+    gang_set_stats(GANG_ASSASSIN, 15.0,  4,  40,  0, 0, 1.13,  2.0);
+    gang_set_stats(GANG_ARCHER,   45.0,  3,  8,   0, 0, 0.88,  2.0);
+    gang_set_stats(GANG_ARMORED,  85.0,  4,  8,   4, 4, 0.94,  2.0);
+    gang_set_stats(GANG_CHIEF,    160.0, 4,  9,   0, 0, 1.0,   1.6);
+    gang_set_stats(GANG_SHOTGUN,  70.0,  3,  12,  1, 1, 1.0,   3.5);
+    gang_archer_bleed();
+    gang_set_missiles(GANG_SHOTGUN, 8);
+    xsEffectAmount(cSetAttribute, GANG_CHIEF, cCombatAbility, 32, john_galverb);
+    gang_chief_aura(GANG_BANDIT);
+    gang_chief_aura(GANG_ASSASSIN);
+    gang_chief_aura(GANG_ARCHER);
+    gang_chief_aura(GANG_ARMORED);
+    gang_chief_aura(GANG_SHOTGUN);
+    xsDisableSelf();
+}}
+
+void john_gang_reinforcement() {{
+    int john_galverb = xsGetWorldPlayerId(1);
+    if (xsGetObjectCount(john_galverb, GANG_TENT) > 0) {{
+        int gang_size = 1 + xsGetObjectCount(john_galverb, john_expedition_manager);
+        if (gang_size > GANG_MAX) {{ gang_size = GANG_MAX; }}
+        int unit_a = GANG_BANDIT;
+        int unit_b = GANG_ASSASSIN;
+        int gang_conversions = xsPlayerAttribute(john_galverb, 41);
+        if (gang_conversions >= GANG_TIER_2) {{ unit_a = GANG_ARCHER; unit_b = GANG_ARMORED; }}
+        if (gang_conversions >= GANG_TIER_3) {{ unit_a = GANG_SHOTGUN; unit_b = GANG_SHOTGUN; }}
+        if (gang_conversions >= GANG_TIER_4) {{ GANG_MAX = 6; }}
+        if (gang_conversions >= GANG_TIER_5) {{ GANG_MAX = 8; }}
+        // two time buff
+        if (gang_conversions >= GANG_TIER_6) {{ GANG_MAX = 12;  }}
+        int n_b = gang_size / 2;
+        int n_a = gang_size - n_b;
+        xsEffectAmount(cModResource, cAttributeSpawnCap, cAttributeSet, 1, john_galverb);
+        if ((gang_conversions >= GANG_TIER_3) && (xsGetObjectCount(john_galverb, GANG_CHIEF) < 1)) {{
+            xsEffectAmount(cSpawnUnit, GANG_CHIEF, GANG_TENT, 1, john_galverb);
+            n_a = n_a - 1;
+        }}
+        if (n_a > 0) {{ xsEffectAmount(cSpawnUnit, unit_a, GANG_TENT, n_a, john_galverb); }}
+        if (n_b > 0) {{ xsEffectAmount(cSpawnUnit, unit_b, GANG_TENT, n_b, john_galverb); }}
+    }}
+}}
+
+void gang_buff(int unit = -1, int atk_class = 4) {{
+    int john_galverb = xsGetWorldPlayerId(1);
+    xsEffectAmount(cMulAttribute, unit, {ObjectAttribute.HIT_POINTS}, 1.10, john_galverb);
+    xsEffectAmount(cAddAttribute, unit, cAttack, atk_class * 256 + 1, john_galverb);
+}}
+
+void john_gang_level_buff() {{
+    gang_buff(GANG_BANDIT, 4);
+    gang_buff(GANG_ASSASSIN, 4);
+    gang_buff(GANG_ARCHER, 3);
+    gang_buff(GANG_ARMORED, 4);
+    gang_buff(GANG_SHOTGUN, 3);
+}}
+
+rule john_gang_watch
+    active
+    minInterval 1
+    maxInterval 1
+{{
+    if (P1_level > gang_last_level) {{
+        gang_last_level = gang_last_level + 1;
+        if (gang_last_level % 2 == 0) {{ john_gang_reinforcement(); }}
+        if (gang_last_level % 5 == 0) {{ john_gang_level_buff(); }}
+    }}
+}}
+rule john_gang_display
+    active
+    minInterval 1
+    maxInterval 1
+{{
+    int john_galverb = xsGetWorldPlayerId(1);
+    float gang_conversion_display = xsPlayerAttribute(john_galverb, 41);
+    xsEffectAmount(cSetAttribute, {HeroInfo.ZAKARE.ID}, {ObjectAttribute.STONE_COSTS}, gang_conversion_display, john_galverb);
+}}
 void dispatch_management(){{
     int john_galverb = xsGetWorldPlayerId(1);
     available_manager = available_manager + 2;
@@ -658,7 +806,7 @@ void economy_direction() {{
 }}
 void troop_management() {{
     int john_galverb = xsGetWorldPlayerId(1);
-    expedition_attack_reload = expedition_attack_reload * 1.14;
+    expedition_attack_reload = expedition_attack_reload * 0.86;
     expedition_regen_rate = expedition_regen_rate * 1.15;
     int permaAuraEffects = cAuraEffectBitMultiply ;
     int permaAuraregen = 0;
@@ -701,13 +849,9 @@ int five_relic_check_positive = 5;
 int five_relic_check_negative = 0;
 int ten_relic_check_positive = 10;
 int ten_relic_check_negative = 0;
-int digging_treasure_cost = 2500;
 int cycle_count = 1;
-const int BASE_COST = 500;
-int last_loom_cost = -1;
 int relic_digged = 1;
 int digged_count = 0;
-float relic_inflation = 0;
 int relic_id = {OtherInfo.RELIC.ID} ;
 int tent_c = {BuildingInfo.TENT_C.ID} ;
 rule relic_check_count_P2
@@ -755,26 +899,17 @@ if (P2_relic >= five_relic_check_positive) {{
     }}
     }}
 }}
-
-
-int new_cost = 0;
-float f = BASE_COST;
-if (digged_count <= 7) {{
-    relic_inflation = 1.20;
-}}
-else {{
-    relic_inflation = 1.40;
-}}
-for(v = 0; < digged_count) {{ f = f * relic_inflation; }}
-new_cost = f;
-if (new_cost > 5000) {{ new_cost = 5000; }}
-
-if (new_cost != last_loom_cost) {{
-    xsEffectAmount(cModifyTech, {TechInfo.LOOM.ID}, cAttrSetGoldCost, new_cost, gary_buerg);
-    last_loom_cost = new_cost;
-}}
 }}
 
+// Prix du forage : les triggers (Class_function) lisent gary_price_check() en condition, comme Hamish
+int gary_next_price_step = 1;
+bool gary_price_check() {{
+    if (digged_count >= gary_next_price_step) {{
+        gary_next_price_step = gary_next_price_step + 1;
+        return (true);
+    }}
+    return (false);
+}}
 
 void drill_reward() {{
     int gary_buerg = xsGetWorldPlayerId(2);
@@ -799,8 +934,8 @@ void drill_reward() {{
 void setup_gary() {{
     int gary_buerg = xsGetWorldPlayerId(2);
     xsEffectAmount(cAddAttribute,{BuildingInfo.MONASTERY.ID}, {ObjectAttribute.GARRISON_CAPACITY}, 5, gary_buerg);
-    xsEffectAmount(cAddAttribute,904, {ObjectAttribute.ARMOR}, 256*3 - 2, gary_buerg);
-    xsEffectAmount(cAddAttribute,904, {ObjectAttribute.ARMOR}, 256*4 - 1, gary_buerg);
+    xsEffectAmount(cAddAttribute,904, {ObjectAttribute.ARMOR}, 256*3 + 2, gary_buerg);
+    xsEffectAmount(cAddAttribute,904, {ObjectAttribute.ARMOR}, 256*4 + 1, gary_buerg);
     xsEffectAmount(cAddAttribute,904, {ObjectAttribute.HIT_POINTS}, 15, gary_buerg);
 }}
 
@@ -808,6 +943,9 @@ void setup_gary() {{
     with open(xs_input_path, "a") as script_sister_land_pine:
         script_sister_land_pine.write(xs_gary)
     return xs_gary
+
+
+MARKUS_PRICES = [100, 130, 169, 220, 286, 371, 483, 627, 816, 1060, 1379, 1792]
 
 
 def Markus_skioliose_XS(scenario, trigger_manager):
@@ -818,83 +956,322 @@ void setup_markus() {{
     int markus_skoliose = xsGetWorldPlayerId(3);
     xsEffectAmount(cSetAttribute,{HeroInfo.SABOTEUR.ID}, {ObjectAttribute.BLAST_ATTACK_LEVEL}, 0, markus_skoliose);
 }}
-void vintage_point() {{
-    int markus_skoliose = xsGetWorldPlayerId(3);
-    int tower_range = 1 + tech_selection;
-    int tower_atk = 1 + tech_selection;
-    xsEffectAmount(cAddAttribute,952, cAttack, 256*3 + tower_atk, markus_skoliose);
-    xsEffectAmount(cAddAttribute,952, {ObjectAttribute.MAXIMUM_RANGE},tower_range , markus_skoliose);
+void outpost_aura_markus() {{
+    const int cOutpost_id = {BuildingInfo.OUTPOST.ID} ;
+    int markus = xsGetWorldPlayerId(3);
+    float bleed_value = -60000.0; /* HP/min */
+    float bleed_range = 5.0;
+    int auraEffects = cAuraEffectBitRangeIndicator + cAuraEffectBitAdvancedRangeIndicator;
+    bool aura1Added = xsAddAura(cOutpost_id, cOutpost_id, markus, cRegenerationRate, bleed_value, bleed_range, auraEffects, cAuraDiplomacyYou);
 }}
-void soil_science() {{
-    int markus_skoliose = xsGetWorldPlayerId(3);
-    float decote = 0.15 * tech_selection;
-    float price_reduction = 0.95 - decote;
-    xsEffectAmount(cMulAttribute,903, 104, price_reduction, markus_skoliose);
-    xsEffectAmount(cMulAttribute,903, 106, price_reduction, markus_skoliose);
-    xsEffectAmount(cMulAttribute,952, 104, price_reduction, markus_skoliose);
-    xsEffectAmount(cMulAttribute,952, 106, price_reduction, markus_skoliose);
-}} 
-int skill_point_markus_soldier = 0;
-int skill_point_markus_relic = 0;
-void draw_the_mediant_line() {{
-int markus_skoliose = xsGetWorldPlayerId(3);
-int bonus_skill = 2 * tech_selection;
-if (bonus_skill == 0) {{bonus_skill = 1; }}
-skill_point_markus_soldier = skill_point_markus_soldier + bonus_skill;
-skill_point_markus_relic = skill_point_markus_relic + bonus_skill;
-xsSetPlayerAttribute(markus_skoliose, 499, xsPlayerAttribute(markus_skoliose, 499) + bonus_skill);
-xsSetPlayerAttribute(markus_skoliose, 500, xsPlayerAttribute(markus_skoliose, 500) + bonus_skill);
+//
+int outpost_count = 0;
+int b_one = 0;
+int b_two = 0;
+int b_three = 0;
+int b_four = 0;
+int b_five = 0;
+int b_six = 0;
+int b_seven = 0;
+int b_eight = 0;
+int b_nine = 0;
+int b_ten = 0;
+int b_eleven = 0;
+int b_twelve = 0;
+int b_thirsty = 0;
+int b_fourty = 0;
+int b_fifty = 0;
+int bomb_number = 1;
+float markus_workrate_bonus_a = 1.15 ;
+
+float price_reduction = 0.90;
+rule outpost_check_count_P3
+active
+minInterval 1
+maxInterval 1
+{{
+int markus = xsGetWorldPlayerId(3);
+int current_outpost = xsGetObjectCount(markus,{BuildingInfo.OUTPOST.ID});
+int class_id_value = 0;
+bool check_melee = false;
+if (current_outpost > outpost_count) {{
+    outpost_count = outpost_count + 1;
 }}
-void commercial_road() {{
-    int markus_skoliose = xsGetWorldPlayerId(3);
-    float cote = 0.15 * tech_selection;
-    float trade_workrate = 1.15 + cote;
-    xsEffectAmount(cMulAttribute,{UnitInfo.TRADE_CART_FULL.ID}, cWorkRate, trade_workrate, markus_skoliose);
-    xsEffectAmount(cMulAttribute,{UnitInfo.TRADE_CART_EMPTY.ID}, cWorkRate, trade_workrate, markus_skoliose);
+ else if (current_outpost < outpost_count) {{
+    outpost_count = outpost_count - 1;
+}}
+if ((outpost_count >= 3) && (b_one == 0))
+{{
+    b_one = 1;
+    xsSetPlayerAttribute(markus, 498, {MARKUS_PRICES[0]});
+    for (i = 0; < xsArrayGetSize(class_id_units)) 
+    {{
+    class_id_value = xsArrayGetInt(class_id_units, i);
+    check_melee = (class_id_value == 906) || (class_id_value == 912) || (class_id_value == 947) ;
+        if (check_melee == true) {{
+                xsEffectAmount(cAddAttribute,class_id_value, {ObjectAttribute.ATTACK}, 256 * 4 + 1, markus);
+                }}
+        else {{
+                xsEffectAmount(cAddAttribute,class_id_value, {ObjectAttribute.ATTACK}, 256 * 3 + 1, markus);
+
+        }}
+    }}
+}}
+else if ((outpost_count < 3) && (b_one == 1)) {{
+b_one = 0;
+xsSetPlayerAttribute(markus, 498, 0);
+for (i = 0; < xsArrayGetSize(class_id_units)) 
+    {{
+    class_id_value = xsArrayGetInt(class_id_units, i);
+    check_melee = (class_id_value == 906) || (class_id_value == 912) || (class_id_value == 947) ;
+        if (check_melee == true) {{
+                xsEffectAmount(cAddAttribute,class_id_value, {ObjectAttribute.ATTACK}, -256*4 - 1, markus);
+                }}
+        else {{
+                xsEffectAmount(cAddAttribute,class_id_value, {ObjectAttribute.ATTACK}, -256*3 - 1, markus);
+        }}
+    }}
 }}
 
-void clear_the_path () {{
-    int markus_skoliose = xsGetWorldPlayerId(3);
-    int number_saboteur = 2 + tech_selection;
-    xsEffectAmount(cModResource, cAttributeSpawnCap, cAttributeSet, 1);
-    xsEffectAmount(cSpawnUnit, {HeroInfo.SABOTEUR.ID}, {BuildingInfo.TENT_C.ID}, number_saboteur, markus_skoliose);
+
+if ((outpost_count >= 7) && (b_two == 0))
+{{
+    b_two = 1;
+    xsSetPlayerAttribute(markus, 498, {MARKUS_PRICES[1]});
+    xsEffectAmount(cMulAttribute,904, {ObjectAttribute.WORK_RATE}, markus_workrate_bonus_a, markus);
 }}
-void know_the_environnement() {{
-    int markus_skoliose = xsGetWorldPlayerId(3);
-    int atk_value = 2 * tech_selection + 2 ;
+else if ((outpost_count < 7) && (b_two == 1))
+{{
+    b_two = 0;
+    xsSetPlayerAttribute(markus, 498, {MARKUS_PRICES[0]});
+    xsEffectAmount(cMulAttribute,904, {ObjectAttribute.WORK_RATE}, 1.0 / markus_workrate_bonus_a, markus);
+}}
+
+if ((outpost_count >= 12) && (b_three == 0))
+{{
+    b_three = 1;
+    xsSetPlayerAttribute(markus, 498, {MARKUS_PRICES[2]});
+    xsEffectAmount(cMulAttribute,903, 104, price_reduction, markus);
+    xsEffectAmount(cMulAttribute,903, 106, price_reduction, markus);
+    xsEffectAmount(cMulAttribute,952, 104, price_reduction, markus);
+    xsEffectAmount(cMulAttribute,952, 106, price_reduction, markus);
+
+}}
+else if ((outpost_count < 12) && (b_three == 1))
+{{
+    b_three = 0;
+    xsSetPlayerAttribute(markus, 498, {MARKUS_PRICES[1]});
+    xsEffectAmount(cMulAttribute,903, 104, 1.0 / price_reduction, markus);
+    xsEffectAmount(cMulAttribute,903, 106, 1.0 / price_reduction, markus);
+    xsEffectAmount(cMulAttribute,952, 104, 1.0 / price_reduction, markus);
+    xsEffectAmount(cMulAttribute,952, 106, 1.0 / price_reduction, markus);
+    xsEffectAmount(cAddAttribute,903, 104, -1, markus);
+    xsEffectAmount(cAddAttribute,903, 106, -1, markus);
+    xsEffectAmount(cAddAttribute,952, 104, -1, markus);
+    xsEffectAmount(cAddAttribute,952, 106, -1, markus);
+}}
+//-------------------******-------------------------------------------
+if ((outpost_count >= 25) && (b_four == 0))
+{{
+    b_four = 1;
+    xsEffectAmount(cAddAttribute,952, {ObjectAttribute.ATTACK}, 256*3+3, markus);
+    xsSetPlayerAttribute(markus, 498, {MARKUS_PRICES[3]});
+}}
+else if ((outpost_count < 25) && (b_four == 1))
+{{
+    b_four = 0;
+    xsEffectAmount(cAddAttribute,952, {ObjectAttribute.ATTACK}, -256*3-3, markus);
+    xsSetPlayerAttribute(markus, 498, {MARKUS_PRICES[2]});
+}}
+//-------------------******-------------------------------------------
+
+//-------------------******-------------------------------------------
+if ((outpost_count >= 45) && (b_five == 0))
+{{
+    b_five = 1;
+    xsEffectAmount(cAddAttribute,{BuildingInfo.CASTLE.ID}, {ObjectAttribute.ATTACK}, 256*3+2, markus);
+    xsEffectAmount(cAddAttribute,{BuildingInfo.CASTLE.ID}, {ObjectAttribute.MAXIMUM_TOTAL_MISSILES}, 2, markus);
+    xsEffectAmount(cAddAttribute,{BuildingInfo.CASTLE.ID}, {ObjectAttribute.TOTAL_MISSILES}, 2, markus);
+    xsSetPlayerAttribute(markus, 498, {MARKUS_PRICES[4]});
+
+}}
+else if ((outpost_count < 45) && (b_five == 1))
+{{
+    b_five = 0;
+    xsEffectAmount(cAddAttribute,{BuildingInfo.CASTLE.ID}, {ObjectAttribute.ATTACK}, -256*3-2, markus);
+    xsEffectAmount(cAddAttribute,{BuildingInfo.CASTLE.ID}, {ObjectAttribute.MAXIMUM_TOTAL_MISSILES}, -2, markus);
+    xsEffectAmount(cAddAttribute,{BuildingInfo.CASTLE.ID}, {ObjectAttribute.TOTAL_MISSILES}, -2, markus);
+    xsSetPlayerAttribute(markus, 498, {MARKUS_PRICES[3]});
+}}
+//-------------------******-------------------------------------------
+
+if ((outpost_count >= 65) && (b_six == 0))
+{{
+    b_six = 1;
+    xsSetPlayerAttribute(markus, 498, {MARKUS_PRICES[5]});
+    for (i = 0; < xsArrayGetSize(class_id_units))  
+    {{
+        class_id_value = xsArrayGetInt(class_id_units, i);
+        xsEffectAmount(cMulAttribute,class_id_value, {ObjectAttribute.HIT_POINTS}, 1.20, markus);
+    }}
+
+}}
+else if ((outpost_count < 65) && (b_six == 1))
+{{
+    b_six = 0;
+    xsSetPlayerAttribute(markus, 498, {MARKUS_PRICES[4]});
+    for (i = 0; < xsArrayGetSize(class_id_units))  
+    {{
+        class_id_value = xsArrayGetInt(class_id_units, i);
+        xsEffectAmount(cMulAttribute,class_id_value, {ObjectAttribute.HIT_POINTS}, 1.0 / 1.20 , markus);
+    }}
+}}
+//-------------------******-------------------------------------------
+
+//-------------------******-------------------------------------------
+if ((outpost_count >= 85) && (b_seven == 0))
+{{
+    b_seven = 1;
+    xsSetPlayerAttribute(markus, 498, {MARKUS_PRICES[6]});
+    xsEffectAmount(cMulAttribute,919, {ObjectAttribute.WORK_RATE}, 1.15, markus);
+
+}}
+else if ((outpost_count < 85) && (b_seven == 1))
+{{
+    b_seven = 0;
+    xsSetPlayerAttribute(markus, 498, {MARKUS_PRICES[5]});
+    xsEffectAmount(cMulAttribute,919, {ObjectAttribute.WORK_RATE}, 1.0 / 1.15, markus);
+}}
+//-------------------******-------------------------------------------
+
+//-------------------******-------------------------------------------
+if ((outpost_count >= 125) && (b_eight == 0)) //come back here
+{{
+    b_eight = 1;
+    xsSetPlayerAttribute(markus, 498, {MARKUS_PRICES[7]});
+    xsEnableRule("markus_bomb");
+
+}}
+else if ((outpost_count < 125) && (b_eight == 1))
+{{
+    b_eight = 0;
+    xsSetPlayerAttribute(markus, 498, {MARKUS_PRICES[6]});
+    xsDisableRule("markus_bomb");
+}}
+//-------------------******-------------------------------------------
+//-------------------******-------------------------------------------
+if ((outpost_count >= 145) && (b_nine == 0))
+{{
+    b_nine = 1;
+    xsSetPlayerAttribute(markus, 498, {MARKUS_PRICES[8]});
+    xsEffectAmount(cAddAttribute,952, {ObjectAttribute.ATTACK}, 256*3 + 8, markus);
+    xsEffectAmount(cAddAttribute,906, {ObjectAttribute.ATTACK}, 256*4 + 3, markus);
+    xsEffectAmount(cAddAttribute,912, {ObjectAttribute.ATTACK}, 256*4 + 3, markus);
+    xsEffectAmount(cSetAttribute,906, {ObjectAttribute.BLAST_WIDTH}, 1.0, markus);
+    xsEffectAmount(cSetAttribute,912, {ObjectAttribute.BLAST_WIDTH},  1.0, markus);
+    xsEffectAmount(cSetAttribute,906, {ObjectAttribute.BLAST_ATTACK_LEVEL}, 4, markus);
+    xsEffectAmount(cSetAttribute,912, {ObjectAttribute.BLAST_ATTACK_LEVEL},  4, markus);
+
+}}
+else if ((outpost_count < 145) && (b_nine == 1))
+{{
+    b_nine = 0;
+    xsSetPlayerAttribute(markus, 498, {MARKUS_PRICES[7]});
+    xsEffectAmount(cAddAttribute,952, {ObjectAttribute.ATTACK}, -256*3 - 8, markus);
+    xsEffectAmount(cAddAttribute,906, {ObjectAttribute.ATTACK}, -256*4 - 3, markus);
+    xsEffectAmount(cAddAttribute,912, {ObjectAttribute.ATTACK}, -256*4 - 3, markus);
+    xsEffectAmount(cSetAttribute,906, {ObjectAttribute.BLAST_WIDTH}, 0.0, markus);
+    xsEffectAmount(cSetAttribute,912, {ObjectAttribute.BLAST_WIDTH},  0.0, markus);
+}}
+//-------------------******-------------------------------------------
+//-------------------******-------------------------------------------
+if ((outpost_count >= 175) && (b_ten == 0))
+{{
+    b_ten = 1;
+    xsSetPlayerAttribute(markus, 498, {MARKUS_PRICES[9]});
+    xsEffectAmount(cMulAttribute,904, {ObjectAttribute.WORK_RATE}, markus_workrate_bonus_a, markus);
+    xsEffectAmount(cMulAttribute,919, {ObjectAttribute.WORK_RATE}, 1.15, markus);
+    xsEffectAmount(cMulAttribute,903, {ObjectAttribute.HIT_POINTS}, 1.15, markus);
+    xsEffectAmount(cMulAttribute,952, {ObjectAttribute.HIT_POINTS}, 1.15, markus);
+
+}}
+else if ((outpost_count < 175) && (b_ten == 1))
+{{
+    b_ten = 0;
+    xsSetPlayerAttribute(markus, 498, {MARKUS_PRICES[8]});
+    xsEffectAmount(cMulAttribute,904, {ObjectAttribute.WORK_RATE}, 1.0 / markus_workrate_bonus_a, markus);
+    xsEffectAmount(cMulAttribute,919, {ObjectAttribute.WORK_RATE}, 1.0 / 1.15, markus);
+    xsEffectAmount(cMulAttribute,903, {ObjectAttribute.HIT_POINTS}, 1.0 / 1.15, markus);
+    xsEffectAmount(cMulAttribute,952, {ObjectAttribute.HIT_POINTS}, 1.0 / 1.15, markus);
+}}
+//-------------------******-------------------------------------------
+
+//-------------------******-------------------------------------------
+if ((outpost_count >= 225) && (b_eleven == 0))
+{{
+    b_eleven = 1;
+    xsSetPlayerAttribute(markus, 498, {MARKUS_PRICES[10]});
+    bomb_number = 5;
+
+}}
+else if ((outpost_count < 225) && (b_eleven == 1))
+{{
+    b_eleven = 0;
+    xsSetPlayerAttribute(markus, 498, {MARKUS_PRICES[9]});
+    bomb_number = 1;
+}}
+//-------------------******-------------------------------------------
+//-------------------******-------------------------------------------
+if ((outpost_count >= 300) && (b_twelve == 0))
+{{
+    b_twelve = 1;
+    xsEffectAmount(cMulAttribute,904, {ObjectAttribute.WORK_RATE}, markus_workrate_bonus_a, markus);
+    xsEffectAmount(cAddAttribute,952, {ObjectAttribute.ATTACK}, 256*3+12, markus);
+    xsSetPlayerAttribute(markus, 498, {MARKUS_PRICES[11]});
+    for (i = 0; < xsArrayGetSize(class_id_units)) 
+    {{
+    class_id_value = xsArrayGetInt(class_id_units, i);
+    check_melee = (class_id_value == 906) || (class_id_value == 912) || (class_id_value == 947) ;
+        if (check_melee == true) {{
+                xsEffectAmount(cAddAttribute,class_id_value, {ObjectAttribute.ATTACK}, 256*4 + 20, markus);
+                }}
+        else {{
+                xsEffectAmount(cAddAttribute,class_id_value, {ObjectAttribute.ATTACK}, 256*3 + 20, markus);
+        }}
+    }}
+
+}}
+else if ((outpost_count < 300) && (b_twelve == 1))
+{{
+    b_twelve = 0;
+    xsSetPlayerAttribute(markus, 498, {MARKUS_PRICES[10]});
+    xsEffectAmount(cMulAttribute,904, {ObjectAttribute.WORK_RATE}, 1.0 / markus_workrate_bonus_a, markus);
+    xsEffectAmount(cAddAttribute,952, {ObjectAttribute.ATTACK}, -256*3-12, markus);
+    for (i = 0; < xsArrayGetSize(class_id_units)) 
+    {{
+    class_id_value = xsArrayGetInt(class_id_units, i);
+    check_melee = (class_id_value == 906) || (class_id_value == 912) || (class_id_value == 947) ;
+        if (check_melee == true) {{
+                xsEffectAmount(cAddAttribute,class_id_value, {ObjectAttribute.ATTACK}, -256*4 - 20, markus);
+                }}
+        else {{
+                xsEffectAmount(cAddAttribute,class_id_value, {ObjectAttribute.ATTACK}, -256*3 - 20, markus);
+        }}
+    }}
+}}
+//-------------------******-------------------------------------------
+}}
+
+rule markus_bomb
+inactive
+minInterval 1200
+maxInterval 1200
+{{
+    int markus = xsGetWorldPlayerId(3);
+    xsEffectAmount(cModResource, cAttributeSpawnCap, cAttributeSet, 1, markus);
+    xsEffectAmount(cSpawnUnit, {HeroInfo.SABOTEUR.ID}, {BuildingInfo.TENT_C.ID}, bomb_number, markus);
+}}
 """
-    XS_general_ID = [900, 936, 944, 912, 947, 923, 906]
-    melee_general_ID = [906, 912, 947]
-    size = len(XS_general_ID)
-    xs_function += f"""int class_id_units_markus = xsArrayCreateInt({size}, 0, "markus_array_buff");\n"""
-    for i in range(len(XS_general_ID)):
-        class_id = XS_general_ID[i]
-        xs_function += f"xsArraySetInt(class_id_units_markus, {i},{class_id});\n"
-    xs_function += f"""
-for (i = 0; < xsArrayGetSize(class_id_units_markus)) {{
-    int class_id = xsArrayGetInt(class_id_units_markus, i);
-    bool check_melee = (class_id == 906) || (class_id == 912) || (class_id == 947);
-    if (check_melee == true) {{
-        xsEffectAmount(cAddAttribute,class_id, cAttack, 256*4 + atk_value, markus_skoliose);
-    }}
-    else {{
-        xsEffectAmount(cAddAttribute,class_id, cAttack, 256*3 + atk_value, markus_skoliose);
-    }}
-}}
-}}
-void catograph_defensive_gear() {{
-    int markus_skoliose = xsGetWorldPlayerId(3);
-    int defense_value = 2 + tech_selection;
-    xsEffectAmount(cAddAttribute,906, cArmor, 256*4 + defense_value, markus_skoliose);
-    xsEffectAmount(cAddAttribute,906, cArmor, 256*3 + defense_value, markus_skoliose);
-    xsEffectAmount(cAddAttribute,900, cArmor, 256*4 + defense_value, markus_skoliose);
-    xsEffectAmount(cAddAttribute,900, cArmor, 256*3 + defense_value, markus_skoliose);
-}}
-void green_gimmick() {{
-    tech_selection = tech_selection + 1;
-
-}}
-    """
     with open(xs_input_path, "a") as script_sister_land_pine:
         script_sister_land_pine.write(xs_function)
     return xs_function
@@ -996,17 +1373,64 @@ int brought_merc_limit = 35;
 int dead_marc_limit = 45;
 float inflation = 1.0;
 float inflation_east_merc = 1.0;
+// Prix de base des mercenaires (le XS impose ces prix des le debut)
+const int BASE_PRICE_LOCAL = 150;
+const int BASE_PRICE_FRENCH = 500;
+const int BASE_PRICE_EAST = 900;
+const int BASE_PRICE_ITALIAN = 1050;
+const int MERC_PRICE_MAX = 5000;
+float charisma_discount = 1.0;
+int price_french = 500;
+int price_local = 150;
+int price_italian = 1050;
+int price_east = 900;
+
+// prix = base x inflation x reduction de French charisma, plafonne a 5000
+int merc_price(int base = 0, float merc_inflation = 1.0) {{
+    float f = base;
+    f = f * merc_inflation;
+    f = f * charisma_discount;
+    int p = f;
+    if (p > MERC_PRICE_MAX) {{
+        p = MERC_PRICE_MAX;
+    }}
+    if (p < 1) {{
+        p = 1;
+    }}
+    return (p);
+}}
+
+void update_merc_prices() {{
+    price_local = merc_price(BASE_PRICE_LOCAL, inflation);
+    price_french = merc_price(BASE_PRICE_FRENCH, inflation);
+    price_italian = merc_price(BASE_PRICE_ITALIAN, inflation);
+    price_east = merc_price(BASE_PRICE_EAST, inflation_east_merc);
+    xsEffectAmount(cSetAttribute,{HeroInfo.ZHOU_YU.ID},{ObjectAttribute.GOLD_COSTS} , price_local, morrange);
+    xsEffectAmount(cSetAttribute,{HeroInfo.ZHAO_YUN.ID},{ObjectAttribute.GOLD_COSTS} , price_french, morrange);
+    xsEffectAmount(cSetAttribute,{HeroInfo.ZAKARE.ID},{ObjectAttribute.GOLD_COSTS} , price_east, morrange);
+    xsEffectAmount(cSetAttribute,{HeroInfo.ZHANG_FEI.ID},{ObjectAttribute.GOLD_COSTS} , price_italian, morrange);
+}}
+
+// Impose les prix de base au debut de la partie
+rule merc_price_setup
+    active
+    minInterval 2
+    maxInterval 2
+    {{
+    morrange = xsGetWorldPlayerId(4);
+    update_merc_prices();
+    xsDisableSelf();
+    }}
+
 void french_charisma(){{
-    xsEffectAmount(cMulAttribute,{HeroInfo.ZHOU_YU.ID},{ObjectAttribute.GOLD_COSTS} , 0.90, morrange);
-    xsEffectAmount(cMulAttribute,{HeroInfo.ZHAO_YUN.ID},{ObjectAttribute.GOLD_COSTS} , 0.90, morrange);
-    xsEffectAmount(cMulAttribute,{HeroInfo.ZAKARE.ID},{ObjectAttribute.GOLD_COSTS} , 0.90, morrange);
-    xsEffectAmount(cMulAttribute,{HeroInfo.ZHANG_FEI.ID},{ObjectAttribute.GOLD_COSTS} , 0.90, morrange);
+    charisma_discount = charisma_discount * 0.90;
     if (inflation >= 1.20) {{
         inflation = inflation - 0.20;
     }}
     if (inflation_east_merc >= 1.20) {{
         inflation_east_merc = inflation_east_merc - 0.20;
     }}
+    update_merc_prices();
 }}
 
 rule inflation_mercenaries
@@ -1048,10 +1472,7 @@ rule inflation_mercenaries
         inflation_changed = true;
     }}
     if (inflation_changed == true) {{
-        xsEffectAmount(cMulAttribute,{HeroInfo.ZHOU_YU.ID},{ObjectAttribute.GOLD_COSTS} , inflation, morrange);
-        xsEffectAmount(cMulAttribute,{HeroInfo.ZHAO_YUN.ID},{ObjectAttribute.GOLD_COSTS} , inflation, morrange);
-        xsEffectAmount(cMulAttribute,{HeroInfo.ZAKARE.ID},{ObjectAttribute.GOLD_COSTS} , inflation_east_merc, morrange);
-        xsEffectAmount(cMulAttribute,{HeroInfo.ZHANG_FEI.ID},{ObjectAttribute.GOLD_COSTS} , inflation, morrange);
+        update_merc_prices();
     }}
     }}
 void local_merc(){{
@@ -1080,7 +1501,7 @@ void italian_merc(){{
     xsEffectAmount(cModResource, cAttributeSpawnCap, cAttributeSet, 1);
     xsEffectAmount(cSpawnUnit, {HeroInfo.FRANCESCO_SFORZA.ID}, {BuildingInfo.TRADE_WORKSHOP.ID}, 5, morrange);
     xsEffectAmount(cSpawnUnit, {HeroInfo.GUGLIELMO_EMBRIACO.ID}, {BuildingInfo.TRADE_WORKSHOP.ID}, 5, morrange);
-    xsEffectAmount(cSpawnUnit, {HeroInfo.JEAN_BUREAU.ID}, {BuildingInfo.TRADE_WORKSHOP.ID}, 3, morrange);
+    xsEffectAmount(cSpawnUnit, {HeroInfo.JEAN_BUREAU.ID}, {BuildingInfo.TRADE_WORKSHOP.ID}, 1, morrange);
     brought_merc = brought_merc + 1;
 
 }}
